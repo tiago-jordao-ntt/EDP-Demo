@@ -1,0 +1,89 @@
+@startuml US-001-CandidateProcessStatusHistoryCreate
+
+title **CandidateProcessStatusHistoryCreate**\n//SmartInterviews_CS — Nova Server Action (US-001)//
+
+skinparam activity {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+  ArrowColor #333333
+  StartColor #333333
+  EndColor #333333
+  DiamondBackgroundColor #FFF9C4
+  DiamondBorderColor #F9A825
+}
+skinparam noteBackgroundColor #FFFDE7
+skinparam noteBorderColor #F9A825
+skinparam shadowing false
+
+start
+
+:Aggregate:
+**GetPreviousStatus**
+--
+Source: CandidateProcessStatus
+--
+**Filtro:**
+* CandidateProcessStatus.Id = PreviousStatusId
+--
+Max.Records: 1; <<#LightBlue>>
+note right
+  Se PreviousStatusId = NullIdentifier(),
+  o filtro não encontra nenhum registo.
+  GetPreviousStatus.List.Current
+    .CandidateProcessStatus.Name
+  retorna "" (valor por defeito de Text).
+  Este é o comportamento esperado
+  para a entrada inicial de criação.
+end note
+
+:Aggregate:
+**GetNewStatus**
+--
+Source: CandidateProcessStatus
+--
+**Filtro:**
+* CandidateProcessStatus.Id = NewStatusId
+--
+Max.Records: 1; <<#LightBlue>>
+
+:Assign:
+**HistoryRecord** (Local Variable: CandidateProcessStatusHistory)
+--
+HistoryRecord.CandidateProcessId  = CandidateProcessId
+HistoryRecord.PreviousStatusId    = PreviousStatusId
+HistoryRecord.PreviousStatusName  = GetPreviousStatus.List.Current
+                                      .CandidateProcessStatus.Name
+HistoryRecord.NewStatusId         = NewStatusId
+HistoryRecord.NewStatusName       = GetNewStatus.List.Current
+                                      .CandidateProcessStatus.Name
+HistoryRecord.ChangedOn           = CurrDateTime()
+HistoryRecord.ChangedBy           = GetUserId(); <<#E8F5E9>>
+
+:CreateEntity
+**CandidateProcessStatusHistory**
+--
+Record: HistoryRecord; <<#E8F5E9>>
+
+stop
+
+note right
+  **Contrato da Action**
+  Public: No  |  Módulo: SmartInterviews_CS
+  --
+  **Inputs:**
+  CandidateProcessId : CandidateProcess Identifier [Mandatory]
+  PreviousStatusId   : CandidateProcessStatus Identifier [Not Mandatory]
+  NewStatusId        : CandidateProcessStatus Identifier [Mandatory]
+  --
+  **Outputs:** (nenhum — action fire-and-forget)
+  Regras: RN-01, RN-02, RN-03, RN-04 (US-001)
+end note
+
+legend right
+  |= Legenda |= Significado |
+  |<#LightBlue> Aggregate | Consulta à base de dados |
+  |<#E8F5E9> Assign / Create | Atribuição ou escrita |
+  |<#FFF9C4> If | Decisão |
+endlegend
+
+@enduml

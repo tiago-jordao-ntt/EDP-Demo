@@ -1,0 +1,103 @@
+@startuml US-001-CandidateProcessCreate
+
+title **CandidateProcessCreate**\n//SmartInterviews_CS — Server Action modificada (US-001)//
+
+skinparam activity {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+  ArrowColor #333333
+  StartColor #333333
+  EndColor #333333
+  DiamondBackgroundColor #FFF9C4
+  DiamondBorderColor #F9A825
+}
+skinparam noteBackgroundColor #FFFDE7
+skinparam noteBorderColor #F9A825
+skinparam shadowing false
+
+start
+
+:Assign
+--
+CandidateProcessRecord.CandidateId            = CandidateId
+CandidateProcessRecord.CandidateProcessStatusId = InitialStatusId
+CandidateProcessRecord.CreatedOn              = CurrDateTime()
+CandidateProcessRecord.CreatedBy              = GetUserId()
+CandidateProcessRecord.IsActive               = True; <<#E8F5E9>>
+note right
+  Preenchimento dos campos do novo registo
+  com os valores de input e auditoria.
+end note
+
+if (Dados válidos?) then (Não)
+  :Assign
+  --
+  ErrorMessage = "Por favor, preencha todos os campos obrigatórios."
+  SavedCandidateProcessId = NullIdentifier(); <<#FFCDD2>>
+  note right
+    **Condição verificada:**
+    CandidateProcessRecord.CandidateId = NullIdentifier()
+    OR outros campos obrigatórios em falta
+  end note
+  end
+else (Sim)
+endif
+
+:CreateEntity
+**CandidateProcess**
+--
+Record: CandidateProcessRecord; <<#E8F5E9>>
+
+' ── NOVO (US-001) ─────────────────────────────────────────
+:ExecuteAction ★ NOVO
+--
+**CandidateProcessStatusHistoryCreate**
+--
+CandidateProcessId = CreateCandidateProcess.Id
+PreviousStatusId   = NullIdentifier()
+NewStatusId        = CandidateProcessRecord.CandidateProcessStatusId; <<#BBDEFB>>
+note right
+  ★ Inserido imediatamente após CreateEntity (US-001).
+  --
+  PreviousStatusId = NullIdentifier() → sem estado anterior.
+  O campo PreviousStatusName ficará "" e será apresentado
+  como "(criação)" na interface (CA-05).
+  --
+  Regras de negócio: RN-01, RN-02, RN-03, RN-04.
+end note
+' ── FIM NOVO ──────────────────────────────────────────────
+
+:Assign
+--
+SavedCandidateProcessId = CreateCandidateProcess.Id
+ErrorMessage = ""; <<#E8F5E9>>
+
+stop
+
+note right
+  **Contrato da Action (inferido)**
+  Public: Yes  |  Módulo: SmartInterviews_CS
+  --
+  **Inputs (existentes):**
+  CandidateId     : Candidate Identifier [Mandatory]
+  InitialStatusId : CandidateProcessStatus Identifier [Mandatory]
+  (outros campos conforme modelo de dados)
+  --
+  **Outputs (existentes):**
+  SavedCandidateProcessId : CandidateProcess Identifier
+  ErrorMessage            : Text
+  --
+  **Modificação US-001:** chamada a
+  CandidateProcessStatusHistoryCreate após CreateEntity,
+  com PreviousStatusId = NullIdentifier() (CA-05).
+end note
+
+legend right
+  |= Legenda |= Significado |
+  |<#E8F5E9> Assign / Create | Atribuição ou escrita |
+  |<#BBDEFB> ★ NOVO | Nó adicionado pela US-001 |
+  |<#FFCDD2> Erro | Término com erro |
+  |<#FFF9C4> If | Decisão |
+endlegend
+
+@enduml

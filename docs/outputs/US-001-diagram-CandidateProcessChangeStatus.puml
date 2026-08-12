@@ -1,0 +1,124 @@
+@startuml US-001-CandidateProcessChangeStatus
+
+title **CandidateProcessChangeStatus**\n//SmartInterviews_CS — Server Action modificada (US-001)//
+
+skinparam activity {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+  ArrowColor #333333
+  StartColor #333333
+  EndColor #333333
+  DiamondBackgroundColor #FFF9C4
+  DiamondBorderColor #F9A825
+}
+skinparam noteBackgroundColor #FFFDE7
+skinparam noteBorderColor #F9A825
+skinparam shadowing false
+
+start
+
+' ── NOVO (US-001) ─────────────────────────────────────────
+:Aggregate:
+**GetCurrentProcessStatus** ★ NOVO
+--
+Source: CandidateProcess
+--
+**Filtro:**
+* CandidateProcess.Id = CandidateProcessId
+--
+Max.Records: 1; <<#BBDEFB>>
+note right
+  ★ Inserido no início do fluxo (US-001).
+  Captura o estado atual antes de o sobrescrever,
+  para que seja registado como "estado anterior"
+  no histórico.
+end note
+
+:Assign ★ NOVO
+--
+OldStatusId (Local Variable: CandidateProcessStatus Identifier)
+--
+OldStatusId = GetCurrentProcessStatus.List.Current
+                .CandidateProcess.CandidateProcessStatusId; <<#BBDEFB>>
+' ── FIM NOVO ──────────────────────────────────────────────
+
+:Aggregate:
+**GetCandidateProcess**
+--
+Source: CandidateProcess
+--
+**Filtro:**
+* CandidateProcess.Id = CandidateProcessId
+--
+Max.Records: 1; <<#LightBlue>>
+
+if (Processo encontrado?) then (Não)
+  :Assign
+  --
+  ErrorMessage = "Processo de candidatura não encontrado."; <<#FFCDD2>>
+  note right
+    **Condição:**
+    GetCandidateProcess.List.Empty = True
+  end note
+  end
+else (Sim)
+endif
+
+:Assign
+--
+CandidateProcessRecord = GetCandidateProcess.List.Current.CandidateProcess
+CandidateProcessRecord.CandidateProcessStatusId = NewStatusId
+CandidateProcessRecord.UpdatedOn = CurrDateTime()
+CandidateProcessRecord.UpdatedBy = GetUserId(); <<#E8F5E9>>
+
+:UpdateEntity
+**CandidateProcess**
+--
+Record: CandidateProcessRecord; <<#E8F5E9>>
+
+' ── NOVO (US-001) ─────────────────────────────────────────
+:ExecuteAction ★ NOVO
+--
+**CandidateProcessStatusHistoryCreate**
+--
+CandidateProcessId = CandidateProcessId
+PreviousStatusId   = OldStatusId
+NewStatusId        = NewStatusId; <<#BBDEFB>>
+note right
+  ★ Inserido após UpdateEntity (US-001).
+  Regista automaticamente a alteração de estado
+  no histórico imutável (RN-01, RN-02).
+end note
+' ── FIM NOVO ──────────────────────────────────────────────
+
+:Assign
+--
+ErrorMessage = ""; <<#E8F5E9>>
+
+stop
+
+note right
+  **Contrato da Action (inferido)**
+  Public: Yes  |  Módulo: SmartInterviews_CS
+  --
+  **Inputs (existentes):**
+  CandidateProcessId : CandidateProcess Identifier [Mandatory]
+  NewStatusId        : CandidateProcessStatus Identifier [Mandatory]
+  --
+  **Outputs (existentes):**
+  ErrorMessage : Text
+  --
+  **Modificação US-001:** captura de OldStatusId antes do update
+  e chamada a CandidateProcessStatusHistoryCreate após o update.
+end note
+
+legend right
+  |= Legenda |= Significado |
+  |<#LightBlue> Aggregate | Consulta à base de dados (existente) |
+  |<#BBDEFB> ★ NOVO | Nó adicionado pela US-001 |
+  |<#E8F5E9> Assign / Update | Atribuição ou escrita |
+  |<#FFCDD2> Erro | Término com erro |
+  |<#FFF9C4> If | Decisão |
+endlegend
+
+@enduml
